@@ -18,3 +18,15 @@ async function doRegister(e) {
     location.href = 'dashboard.html';
   } catch (err) { fail(err); }
 }
+
+async function doForgot(e) {
+  e.preventDefault();
+  try { const r = await API.post('/auth/forgot', { email: e.target.email.value }, { auth: false }); toast(r.message); e.target.reset(); } catch (err) { fail(err); }
+}
+async function doReset(e) {
+  e.preventDefault();
+  const f = e.target, token = new URLSearchParams(location.search).get('token');
+  if (!token) return fail(new Error('الرابط غير صالح'));
+  if (f.password.value !== f.confirm.value) return fail(new Error('كلمتا المرور غير متطابقتين'));
+  try { await API.post('/auth/reset', { token, password: f.password.value }, { auth: false }); toast('تم تغيير كلمة المرور'); setTimeout(() => { location.href = 'login.html'; }, 1200); } catch (err) { fail(err); }
+}

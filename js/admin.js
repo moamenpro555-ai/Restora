@@ -16,6 +16,7 @@
             { label: 'الباقة', render: t => t.subscriptions[0] ? `${t.subscriptions[0].plan.name} (${t.subscriptions[0].status})` : '-' }, { label: 'ينتهي', render: t => t.subscriptions[0] ? dt(t.subscriptions[0].expiresAt) : '-' },
             { label: 'طلبات/موظفون/فروع', render: t => `${t._count.orders}/${t._count.users}/${t._count.branches}` },
             { label: '', render: t => h('div', { class: 'row' }, h('button', { class: 'btn sm secondary', onclick: () => extend(t) }, 'تمديد'), h('button', { class: 'btn sm secondary', onclick: () => setPlan(t) }, 'تغيير الباقة'),
+              h('button', { class: 'btn sm secondary', title: 'رابط لمرة واحدة لتعيين كلمة مرور جديدة لمالك المطعم', onclick: () => resetLink(t) }, 'رابط استعادة'),
               h('button', { class: 'btn sm ' + ((t.modules || {}).reservationsEnabled ? 'ok' : 'secondary'), title: 'تفعيل/إيقاف خدمة الحجوزات لهذا المطعم', onclick: async () => { const on = !(t.modules || {}).reservationsEnabled; if (await confirmBox(on ? 'تفعيل الحجوزات لـ ' + t.name + '؟' : 'إيقاف الحجوزات عن ' + t.name + '؟')) { await API.patch(`/admin/tenants/${t.id}/reservations`, { enabled: on }).catch(fail); toast(on ? 'تم تفعيل الحجوزات' : 'تم إيقاف الحجوزات'); load(); } } }, (t.modules || {}).reservationsEnabled ? 'الحجوزات: مفعّلة' : 'الحجوزات: متوقفة'),
               h('button', { class: 'btn sm ' + (t.status === 'SUSPENDED' ? 'ok' : 'danger'), onclick: async () => { if (await confirmBox(t.status === 'SUSPENDED' ? 'إعادة تفعيل؟' : 'إيقاف الحساب؟')) { await API.patch(`/admin/tenants/${t.id}/status`, { status: t.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED' }).catch(fail); load(); } } }, t.status === 'SUSPENDED' ? 'تفعيل' : 'إيقاف')) }], rows));
       } else if (tab === 'pay') {
@@ -35,6 +36,15 @@
       }
     } catch (e) { clear(body); body.append(h('div', { class: 'card empty' }, e.message)); }
   }
+  const resetLink = async t => {
+    if (!await confirmBox('إنشاء رابط استعادة كلمة المرور لمالك ' + t.name + '؟ سيبطل أي رابط سابق.')) return;
+    try {
+      const r = await API.post(`/admin/tenants/${t.id}/reset-link`, {});
+      const inp = h('input', { value: r.link, readonly: true, style: 'width:100%;direction:ltr', onfocus: e => e.target.select() });
+      modal('رابط الاستعادة', h('div', null, h('p', null, `الحساب: ${r.email} — صالح ${r.ttlMinutes} دقيقة ولمرة واحدة. أرسله للمالك بطريقة آمنة.`), inp,
+        h('button', { class: 'btn', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(r.link); toast('تم النسخ'); } }, 'نسخ')));
+    } catch (e) { fail(e); }
+  };
   const extend = t => formModal({ title: 'تمديد اشتراك ' + t.name, fields: [{ name: 'days', label: 'عدد الأيام', type: 'number', required: true }], onSubmit: async d => { await API.post(`/admin/tenants/${t.id}/extend`, d); load(); } });
   async function setPlan(t) {
     let plans; try { plans = (await API.get('/admin/plans')).filter(p => p.isActive); } catch (e) { return fail(e); }
